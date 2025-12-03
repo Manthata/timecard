@@ -69,10 +69,20 @@ export async function registerRoutes(
     next();
   };
 
+  // Registration code for security
+  const REGISTRATION_CODE = "2025TimeCard";
+
   // Auth routes
   app.post("/api/register", async (req, res) => {
     try {
-      const data = insertUserSchema.parse(req.body);
+      const { registrationCode, ...userData } = req.body;
+      
+      // Validate registration code
+      if (registrationCode !== REGISTRATION_CODE) {
+        return res.status(403).json({ message: "Invalid registration code" });
+      }
+
+      const data = insertUserSchema.parse(userData);
       
       const existing = await storage.getUserByUsername(data.username);
       if (existing) {

@@ -32,6 +32,7 @@ const loginSchema = z.object({
 
 const registerSchema = loginSchema.extend({
   name: z.string().min(2),
+  registrationCode: z.string().min(1, "Registration code is required"),
 });
 
 export default function LoginPage() {
@@ -60,6 +61,7 @@ export default function LoginPage() {
       username: "",
       password: "",
       name: "",
+      registrationCode: "",
     },
   });
 
@@ -81,7 +83,7 @@ export default function LoginPage() {
   async function onRegister(values: z.infer<typeof registerSchema>) {
     setIsLoading(true);
     try {
-      await register(values.username, values.password, values.name);
+      await register(values.username, values.password, values.name, values.registrationCode);
     } catch (error: any) {
       toast({
         title: "Registration Failed",
@@ -151,6 +153,19 @@ export default function LoginPage() {
             <TabsContent value="register">
               <Form {...registerForm}>
                 <form onSubmit={registerForm.handleSubmit(onRegister)} className="space-y-4">
+                  <FormField
+                    control={registerForm.control}
+                    name="registrationCode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Registration Code</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter access code" {...field} data-testid="input-registration-code" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <FormField
                     control={registerForm.control}
                     name="name"

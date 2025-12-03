@@ -9,7 +9,7 @@ interface AppState {
   
   // Actions
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, name: string) => Promise<void>;
+  register: (username: string, password: string, name: string, registrationCode: string) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   
@@ -52,9 +52,9 @@ export const useStore = create<AppState>((set, get) => ({
     }
   },
 
-  register: async (username: string, password: string, name: string) => {
+  register: async (username: string, password: string, name: string, registrationCode: string) => {
     try {
-      const { user } = await api.register(username, password, name);
+      const { user } = await api.register(username, password, name, registrationCode);
       set({ currentUser: user, isAuthenticated: true });
       await get().fetchEntries();
     } catch (error) {

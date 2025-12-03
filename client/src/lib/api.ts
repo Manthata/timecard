@@ -45,10 +45,10 @@ class ApiClient {
     });
   }
 
-  async register(username: string, password: string, name: string): Promise<{ user: User }> {
+  async register(username: string, password: string, name: string, registrationCode: string): Promise<{ user: User }> {
     return this.request('/register', {
       method: 'POST',
-      body: JSON.stringify({ username, password, name, role: 'user' }),
+      body: JSON.stringify({ username, password, name, role: 'user', registrationCode }),
     });
   }
 

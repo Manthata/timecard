@@ -108,16 +108,25 @@ export class DatabaseStorage implements IStorage {
   async createBreak(insertBreak: InsertBreak): Promise<Break> {
     const [breakEntry] = await db
       .insert(breaks)
-      .values(insertBreak)
+      .values({
+        timeEntryId: insertBreak.timeEntryId,
+        startTime: insertBreak.startTime!,
+        endTime: insertBreak.endTime ?? undefined,
+      })
       .returning();
     return breakEntry;
   }
 
   async updateBreak(updateBreak: UpdateBreak): Promise<Break> {
     const { id, ...data } = updateBreak;
+    const updateData: any = {};
+    if (data.startTime !== undefined) updateData.startTime = data.startTime;
+    if (data.endTime !== undefined) updateData.endTime = data.endTime;
+    if (data.timeEntryId !== undefined) updateData.timeEntryId = data.timeEntryId;
+    
     const [breakEntry] = await db
       .update(breaks)
-      .set(data)
+      .set(updateData)
       .where(eq(breaks.id, id))
       .returning();
     return breakEntry;

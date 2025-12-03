@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertUserSchema, insertTimeEntrySchema, updateTimeEntrySchema } from "@shared/schema";
+import { insertUserSchema, insertTimeEntrySchema, updateTimeEntrySchema, insertBreakSchema, updateBreakSchema } from "@shared/schema";
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import session from "express-session";
@@ -259,6 +259,65 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to update time entry" });
+    }
+  });
+
+  // Break routes
+  app.get("/api/time-entries/:timeEntryId/breaks", requireAuth, async (req, res) => {
+    try {
+      const breaks = await storage.getBreaks(req.params.timeEntryId);
+      res.json(breaks);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch breaks" });
+    }
+  });
+
+  app.post("/api/time-entries/:timeEntryId/breaks", requireAuth, async (req, res) => {
+    console.log("[BREAK] POST for entry:", req.params.timeEntryId, "body:", JSON.stringify(req.body));
+    try {
+      const data = insertBreakSchema.parse({
+        ...req.body,
+        timeEntryId: req.params.timeEntryId,
+      });
+      
+      const breakEntry = await storage.createBreak(data);
+      console.log("[BREAK] Created break:", breakEntry.id);
+      res.json(breakEntry);
+    } catch (error: any) {
+      console.error("[BREAK] Create error:", error?.message || error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create break" });
+    }
+  });
+
+  app.patch("/api/breaks/:id", requireAuth, async (req, res) => {
+    console.log("[BREAK] PATCH id:", req.params.id, "body:", JSON.stringify(req.body));
+    try {
+      const data = updateBreakSchema.parse({
+        ...req.body,
+        id: req.params.id,
+      });
+      
+      const breakEntry = await storage.updateBreak(data);
+      console.log("[BREAK] Updated break:", breakEntry.id);
+      res.json(breakEntry);
+    } catch (error: any) {
+      console.error("[BREAK] Update error:", error?.message || error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Validation error", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to update break" });
+    }
+  });
+
+  app.get("/api/time-entries/:timeEntryId/active-break", requireAuth, async (req, res) => {
+    try {
+      const activeBreak = await storage.getActiveBreak(req.params.timeEntryId);
+      res.json(activeBreak || null);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch active break" });
     }
   });
 

@@ -16,6 +16,8 @@ export async function registerRoutes(
 ): Promise<Server> {
   
   // Session configuration
+  const isProduction = process.env.NODE_ENV === "production";
+  
   app.use(
     session({
       secret: process.env.SESSION_SECRET || "kintai-secret-key-change-in-production",
@@ -26,9 +28,18 @@ export async function registerRoutes(
       }),
       cookie: {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 1 week
+        secure: isProduction, // Use secure cookies in production
+        sameSite: isProduction ? "none" : "lax", // Required for cross-site cookies
+        httpOnly: true,
       },
+      proxy: isProduction, // Trust the reverse proxy in production
     })
   );
+  
+  // Trust proxy for secure cookies in production
+  if (isProduction) {
+    app.set("trust proxy", 1);
+  }
 
   app.use(passport.initialize());
   app.use(passport.session());
@@ -43,6 +54,7 @@ export async function registerRoutes(
         }
         return done(null, user);
       } catch (err) {
+        console.error("Authentication error:", err);
         return done(err);
       }
     })
@@ -97,6 +109,7 @@ export async function registerRoutes(
         res.json({ user: { id: user.id, username: user.username, name: user.name, role: user.role } });
       });
     } catch (error) {
+      console.error("Registration error:", error);
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }

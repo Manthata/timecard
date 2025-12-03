@@ -1,154 +1,192 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
-import { format, differenceInMinutes } from 'date-fns';
-
-export interface TimeEntry {
-  id: string;
-  userId: string;
-  date: string; // YYYY-MM-DD
-  startTime: string | null; // ISO string
-  endTime: string | null; // ISO string
-  breakStartTime: string | null; // ISO string
-  breakEndTime: string | null; // ISO string
-  notes?: string;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  role: 'admin' | 'user';
-}
+import { api, type User, type TimeEntry } from './api';
 
 interface AppState {
   currentUser: User | null;
   entries: TimeEntry[];
   isAuthenticated: boolean;
+  isLoading: boolean;
   
   // Actions
-  login: (username: string) => void;
-  logout: () => void;
+  login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string, name: string) => Promise<void>;
+  logout: () => Promise<void>;
+  checkAuth: () => Promise<void>;
   
   // Timecard Actions
-  startWork: () => void;
-  endWork: () => void;
-  startBreak: () => void;
-  endBreak: () => void;
-  updateEntry: (entry: TimeEntry) => void; // Added this
+  fetchEntries: () => Promise<void>;
+  startWork: () => Promise<void>;
+  endWork: () => Promise<void>;
+  startBreak: () => Promise<void>;
+  endBreak: () => Promise<void>;
+  updateEntry: (entry: TimeEntry) => Promise<void>;
   
   // Helpers
   getCurrentEntry: () => TimeEntry | undefined;
   getDailyStatus: () => 'working' | 'break' | 'off';
 }
 
-// Mock initial data
-const MOCK_USER: User = { id: '1', name: 'Demo User', role: 'user' };
+export const useStore = create<AppState>((set, get) => ({
+  currentUser: null,
+  entries: [],
+  isAuthenticated: false,
+  isLoading: true,
 
-export const useStore = create<AppState>()(
-  persist(
-    (set, get) => ({
-      currentUser: null,
-      entries: [],
-      isAuthenticated: false,
-
-      login: (username) => {
-        // Simple mock login
-        set({ 
-          currentUser: { id: '1', name: username, role: 'user' }, 
-          isAuthenticated: true 
-        });
-      },
-
-      logout: () => {
-        set({ currentUser: null, isAuthenticated: false });
-      },
-
-      getDailyStatus: () => {
-        const entry = get().getCurrentEntry();
-        if (!entry) return 'off';
-        if (entry.startTime && !entry.endTime) {
-          if (entry.breakStartTime && !entry.breakEndTime) {
-            return 'break';
-          }
-          return 'working';
-        }
-        return 'off';
-      },
-
-      getCurrentEntry: () => {
-        const today = format(new Date(), 'yyyy-MM-dd');
-        const { entries, currentUser } = get();
-        return entries.find(e => e.date === today && e.userId === currentUser?.id);
-      },
-
-      startWork: () => {
-        const today = format(new Date(), 'yyyy-MM-dd');
-        const now = new Date().toISOString();
-        const { entries, currentUser } = get();
-        
-        if (!currentUser) return;
-
-        const existing = entries.find(e => e.date === today && e.userId === currentUser.id);
-        if (existing) return; // Already started
-
-        const newEntry: TimeEntry = {
-          id: crypto.randomUUID(),
-          userId: currentUser.id,
-          date: today,
-          startTime: now,
-          endTime: null,
-          breakStartTime: null,
-          breakEndTime: null
-        };
-
-        set({ entries: [...entries, newEntry] });
-      },
-
-      endWork: () => {
-        const { entries, getCurrentEntry } = get();
-        const current = getCurrentEntry();
-        if (!current) return;
-
-        const updated = entries.map(e => 
-          e.id === current.id ? { ...e, endTime: new Date().toISOString() } : e
-        );
-        
-        set({ entries: updated });
-      },
-
-      startBreak: () => {
-        const { entries, getCurrentEntry } = get();
-        const current = getCurrentEntry();
-        if (!current) return;
-
-        const updated = entries.map(e => 
-          e.id === current.id ? { ...e, breakStartTime: new Date().toISOString() } : e
-        );
-        
-        set({ entries: updated });
-      },
-
-      endBreak: () => {
-        const { entries, getCurrentEntry } = get();
-        const current = getCurrentEntry();
-        if (!current) return;
-
-        const updated = entries.map(e => 
-          e.id === current.id ? { ...e, breakEndTime: new Date().toISOString() } : e
-        );
-        
-        set({ entries: updated });
-      },
-
-      updateEntry: (updatedEntry: TimeEntry) => {
-        const { entries } = get();
-        const newEntries = entries.map(e => 
-          e.id === updatedEntry.id ? updatedEntry : e
-        );
-        set({ entries: newEntries });
-      },
-    }),
-    {
-      name: 'kintai-storage',
+  checkAuth: async () => {
+    try {
+      const { user } = await api.getCurrentUser();
+      set({ currentUser: user, isAuthenticated: true, isLoading: false });
+      await get().fetchEntries();
+    } catch (error) {
+      set({ currentUser: null, isAuthenticated: false, isLoading: false });
     }
-  )
-);
+  },
+
+  login: async (username: string, password: string) => {
+    try {
+      const { user } = await api.login(username, password);
+      set({ currentUser: user, isAuthenticated: true });
+      await get().fetchEntries();
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  register: async (username: string, password: string, name: string) => {
+    try {
+      const { user } = await api.register(username, password, name);
+      set({ currentUser: user, isAuthenticated: true });
+      await get().fetchEntries();
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  logout: async () => {
+    try {
+      await api.logout();
+      set({ currentUser: null, isAuthenticated: false, entries: [] });
+    } catch (error) {
+      console.error('Logout failed:', error);
+    }
+  },
+
+  fetchEntries: async () => {
+    try {
+      const entries = await api.getTimeEntries();
+      set({ entries });
+    } catch (error) {
+      console.error('Failed to fetch entries:', error);
+    }
+  },
+
+  getDailyStatus: () => {
+    const entry = get().getCurrentEntry();
+    if (!entry) return 'off';
+    if (entry.startTime && !entry.endTime) {
+      if (entry.breakStartTime && !entry.breakEndTime) {
+        return 'break';
+      }
+      return 'working';
+    }
+    return 'off';
+  },
+
+  getCurrentEntry: () => {
+    const today = new Date().toISOString().split('T')[0];
+    const { entries } = get();
+    return entries.find(e => e.date === today);
+  },
+
+  startWork: async () => {
+    try {
+      const today = new Date().toISOString().split('T')[0];
+      const now = new Date().toISOString();
+      
+      const existing = get().getCurrentEntry();
+      if (existing) return;
+
+      const entry = await api.createTimeEntry({
+        date: today,
+        startTime: now,
+      });
+
+      set({ entries: [...get().entries, entry] });
+    } catch (error) {
+      console.error('Failed to start work:', error);
+      throw error;
+    }
+  },
+
+  endWork: async () => {
+    try {
+      const current = get().getCurrentEntry();
+      if (!current) return;
+
+      const updated = await api.updateTimeEntry(current.id, {
+        endTime: new Date().toISOString(),
+      });
+
+      const entries = get().entries.map(e => 
+        e.id === updated.id ? updated : e
+      );
+      set({ entries });
+    } catch (error) {
+      console.error('Failed to end work:', error);
+      throw error;
+    }
+  },
+
+  startBreak: async () => {
+    try {
+      const current = get().getCurrentEntry();
+      if (!current) return;
+
+      const updated = await api.updateTimeEntry(current.id, {
+        breakStartTime: new Date().toISOString(),
+      });
+
+      const entries = get().entries.map(e => 
+        e.id === updated.id ? updated : e
+      );
+      set({ entries });
+    } catch (error) {
+      console.error('Failed to start break:', error);
+      throw error;
+    }
+  },
+
+  endBreak: async () => {
+    try {
+      const current = get().getCurrentEntry();
+      if (!current) return;
+
+      const updated = await api.updateTimeEntry(current.id, {
+        breakEndTime: new Date().toISOString(),
+      });
+
+      const entries = get().entries.map(e => 
+        e.id === updated.id ? updated : e
+      );
+      set({ entries });
+    } catch (error) {
+      console.error('Failed to end break:', error);
+      throw error;
+    }
+  },
+
+  updateEntry: async (updatedEntry: TimeEntry) => {
+    try {
+      const updated = await api.updateTimeEntry(updatedEntry.id, updatedEntry);
+      const entries = get().entries.map(e => 
+        e.id === updated.id ? updated : e
+      );
+      set({ entries });
+    } catch (error) {
+      console.error('Failed to update entry:', error);
+      throw error;
+    }
+  },
+}));
+
+export type { User, TimeEntry };

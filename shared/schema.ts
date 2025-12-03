@@ -38,6 +38,16 @@ const dateOrString = z.preprocess(
   z.date().nullable().optional()
 );
 
+// Helper for required date fields (NOT NULL in database)
+const dateOrStringRequired = z.preprocess(
+  (val) => {
+    if (val instanceof Date) return val;
+    if (typeof val === 'string') return new Date(val);
+    return val;
+  },
+  z.date({ required_error: "Start time is required" })
+);
+
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -57,7 +67,7 @@ export const updateTimeEntrySchema = insertTimeEntrySchema.partial().extend({
 export const insertBreakSchema = createInsertSchema(breaks).omit({
   id: true,
 }).extend({
-  startTime: dateOrString,
+  startTime: dateOrStringRequired,
   endTime: dateOrString,
 });
 

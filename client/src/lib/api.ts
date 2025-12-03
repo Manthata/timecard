@@ -11,9 +11,14 @@ export interface TimeEntry {
   date: string;
   startTime: string | null;
   endTime: string | null;
-  breakStartTime: string | null;
-  breakEndTime: string | null;
   notes?: string | null;
+}
+
+export interface Break {
+  id: string;
+  timeEntryId: string;
+  startTime: string;
+  endTime: string | null;
 }
 
 class ApiClient {
@@ -85,6 +90,29 @@ class ApiClient {
 
   async updateTimeEntry(id: string, data: Partial<TimeEntry>): Promise<TimeEntry> {
     return this.request(`/time-entries/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // Breaks
+  async getBreaks(timeEntryId: string): Promise<Break[]> {
+    return this.request(`/time-entries/${timeEntryId}/breaks`);
+  }
+
+  async getActiveBreak(timeEntryId: string): Promise<Break | null> {
+    return this.request(`/time-entries/${timeEntryId}/active-break`);
+  }
+
+  async createBreak(timeEntryId: string, data: { startTime: string }): Promise<Break> {
+    return this.request(`/time-entries/${timeEntryId}/breaks`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateBreak(id: string, data: Partial<Break>): Promise<Break> {
+    return this.request(`/breaks/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),
     });

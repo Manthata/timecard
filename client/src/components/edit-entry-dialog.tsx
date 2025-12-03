@@ -9,14 +9,11 @@ import { Input } from "@/components/ui/input";
 import { useStore, TimeEntry } from "@/lib/store";
 import { useLanguage } from "@/lib/i18n";
 import { parseISO, format } from "date-fns";
-
 import { Textarea } from "@/components/ui/textarea";
 
 const formSchema = z.object({
   startTime: z.string().optional(),
   endTime: z.string().optional(),
-  breakStartTime: z.string().optional(),
-  breakEndTime: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -28,16 +25,13 @@ interface EditEntryDialogProps {
 
 export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogProps) {
   const { t } = useLanguage();
-  const { entries } = useStore();
-  const updateEntry = useStore((state: any) => state.updateEntry); 
+  const updateEntry = useStore((state) => state.updateEntry); 
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       startTime: "",
       endTime: "",
-      breakStartTime: "",
-      breakEndTime: "",
       notes: "",
     },
   });
@@ -48,8 +42,6 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
       form.reset({
         startTime: formatForInput(entry.startTime),
         endTime: formatForInput(entry.endTime),
-        breakStartTime: formatForInput(entry.breakStartTime),
-        breakEndTime: formatForInput(entry.breakEndTime),
         notes: entry.notes || "",
       });
     }
@@ -58,11 +50,9 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
   function onSubmit(values: z.infer<typeof formSchema>) {
     if (!entry || !updateEntry) return;
 
-    // Helper to convert HH:mm back to ISO string (keeping the same date)
     const updateTime = (originalIso: string | null, newTime: string | undefined) => {
       if (!newTime) return null;
       if (!originalIso) {
-         // If there was no original time, use the entry date + new time
          const datePart = entry.date;
          return new Date(`${datePart}T${newTime}:00`).toISOString();
       }
@@ -76,8 +66,6 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
       ...entry,
       startTime: updateTime(entry.startTime || new Date(`${entry.date}T09:00:00`).toISOString(), values.startTime),
       endTime: updateTime(entry.endTime, values.endTime),
-      breakStartTime: updateTime(entry.breakStartTime, values.breakStartTime),
-      breakEndTime: updateTime(entry.breakEndTime, values.breakEndTime),
       notes: values.notes,
     };
 
@@ -113,32 +101,6 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>{t('table.end')}</FormLabel>
-                    <FormControl>
-                      <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="breakStartTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('table.breakStart')}</FormLabel>
-                    <FormControl>
-                      <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="breakEndTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('table.breakEnd')}</FormLabel>
                     <FormControl>
                       <Input type="time" {...field} />
                     </FormControl>

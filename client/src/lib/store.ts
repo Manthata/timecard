@@ -1,9 +1,11 @@
 import { create } from 'zustand';
-import { api, type User, type TimeEntry } from './api';
+import { api, type User, type TimeEntry, type Break } from './api';
 
 interface AppState {
   currentUser: User | null;
   entries: TimeEntry[];
+  breaks: Map<string, Break[]>; // timeEntryId -> breaks
+  activeBreak: Break | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   
@@ -15,6 +17,7 @@ interface AppState {
   
   // Timecard Actions
   fetchEntries: () => Promise<void>;
+  fetchBreaks: (timeEntryId: string) => Promise<Break[]>;
   startWork: () => Promise<void>;
   endWork: () => Promise<void>;
   startBreak: () => Promise<void>;
@@ -24,11 +27,14 @@ interface AppState {
   // Helpers
   getCurrentEntry: () => TimeEntry | undefined;
   getDailyStatus: () => 'working' | 'break' | 'off' | 'done';
+  getBreaksForEntry: (timeEntryId: string) => Break[];
 }
 
 export const useStore = create<AppState>((set, get) => ({
   currentUser: null,
   entries: [],
+  breaks: new Map(),
+  activeBreak: null,
   isAuthenticated: false,
   isLoading: true,
 
@@ -65,7 +71,7 @@ export const useStore = create<AppState>((set, get) => ({
   logout: async () => {
     try {
       await api.logout();
-      set({ currentUser: null, isAuthenticated: false, entries: [] });
+      set({ currentUser: null, isAuthenticated: false, entries: [], breaks: new Map(), activeBreak: null });
     } catch (error) {
       console.error('Logout failed:', error);
     }
@@ -75,9 +81,36 @@ export const useStore = create<AppState>((set, get) => ({
     try {
       const entries = await api.getTimeEntries();
       set({ entries });
+      
+      // Fetch breaks for today's entry and check for active break
+      const today = new Date().toISOString().split('T')[0];
+      const todayEntry = entries.find(e => e.date === today);
+      if (todayEntry) {
+        await get().fetchBreaks(todayEntry.id);
+      }
     } catch (error) {
       console.error('Failed to fetch entries:', error);
     }
+  },
+
+  fetchBreaks: async (timeEntryId: string) => {
+    try {
+      const entryBreaks = await api.getBreaks(timeEntryId);
+      const activeBreak = await api.getActiveBreak(timeEntryId);
+      
+      const newBreaks = new Map(get().breaks);
+      newBreaks.set(timeEntryId, entryBreaks);
+      set({ breaks: newBreaks, activeBreak });
+      
+      return entryBreaks;
+    } catch (error) {
+      console.error('Failed to fetch breaks:', error);
+      return [];
+    }
+  },
+
+  getBreaksForEntry: (timeEntryId: string) => {
+    return get().breaks.get(timeEntryId) || [];
   },
 
   getDailyStatus: () => {
@@ -87,20 +120,13 @@ export const useStore = create<AppState>((set, get) => ({
     // If no start time, status is off
     if (!entry.startTime) return 'off';
     
-    // If work has ended, status is done (completed for the day)
+    // If work has ended, status is done
     if (entry.endTime) return 'done';
     
-    // Check if currently on break
-    if (entry.breakStartTime) {
-      // On break if: no breakEndTime, OR breakStartTime is more recent than breakEndTime
-      if (!entry.breakEndTime) {
-        return 'break';
-      }
-      const breakStart = new Date(entry.breakStartTime).getTime();
-      const breakEnd = new Date(entry.breakEndTime).getTime();
-      if (breakStart > breakEnd) {
-        return 'break';
-      }
+    // Check if there's an active break
+    const { activeBreak } = get();
+    if (activeBreak && activeBreak.timeEntryId === entry.id) {
+      return 'break';
     }
     
     return 'working';
@@ -151,6 +177,15 @@ export const useStore = create<AppState>((set, get) => ({
       const current = get().getCurrentEntry();
       if (!current) return;
 
+      // End any active break first
+      const { activeBreak } = get();
+      if (activeBreak && activeBreak.timeEntryId === current.id) {
+        await api.updateBreak(activeBreak.id, {
+          endTime: new Date().toISOString(),
+        });
+        set({ activeBreak: null });
+      }
+
       const updated = await api.updateTimeEntry(current.id, {
         endTime: new Date().toISOString(),
       });
@@ -170,14 +205,16 @@ export const useStore = create<AppState>((set, get) => ({
       const current = get().getCurrentEntry();
       if (!current) return;
 
-      const updated = await api.updateTimeEntry(current.id, {
-        breakStartTime: new Date().toISOString(),
+      const newBreak = await api.createBreak(current.id, {
+        startTime: new Date().toISOString(),
       });
 
-      const entries = get().entries.map(e => 
-        e.id === updated.id ? updated : e
-      );
-      set({ entries });
+      // Update breaks map
+      const newBreaks = new Map(get().breaks);
+      const entryBreaks = newBreaks.get(current.id) || [];
+      newBreaks.set(current.id, [newBreak, ...entryBreaks]);
+      
+      set({ breaks: newBreaks, activeBreak: newBreak });
     } catch (error) {
       console.error('Failed to start break:', error);
       throw error;
@@ -186,17 +223,22 @@ export const useStore = create<AppState>((set, get) => ({
 
   endBreak: async () => {
     try {
-      const current = get().getCurrentEntry();
-      if (!current) return;
+      const { activeBreak } = get();
+      if (!activeBreak) return;
 
-      const updated = await api.updateTimeEntry(current.id, {
-        breakEndTime: new Date().toISOString(),
+      const updatedBreak = await api.updateBreak(activeBreak.id, {
+        endTime: new Date().toISOString(),
       });
 
-      const entries = get().entries.map(e => 
-        e.id === updated.id ? updated : e
+      // Update breaks map
+      const newBreaks = new Map(get().breaks);
+      const entryBreaks = newBreaks.get(activeBreak.timeEntryId) || [];
+      newBreaks.set(
+        activeBreak.timeEntryId, 
+        entryBreaks.map(b => b.id === updatedBreak.id ? updatedBreak : b)
       );
-      set({ entries });
+      
+      set({ breaks: newBreaks, activeBreak: null });
     } catch (error) {
       console.error('Failed to end break:', error);
       throw error;
@@ -217,4 +259,4 @@ export const useStore = create<AppState>((set, get) => ({
   },
 }));
 
-export type { User, TimeEntry };
+export type { User, TimeEntry, Break };

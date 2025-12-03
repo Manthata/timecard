@@ -1,0 +1,167 @@
+Here’s a concise system requirements draft focused on functionality for your light time-card system. You can copy/paste this into a spec document and tweak details later.
+
+⸻
+
+1. Purpose & Scope
+
+The system is a lightweight time card application for a small team.
+Users can:
+	•	Log in
+	•	Start work
+	•	Start a break
+	•	End a break
+	•	End work
+
+All timestamps are recorded and displayed in a daily/monthly timecard table, with the UI available in English and Japanese (switchable).
+
+No detailed payroll, shift-scheduling, or complex integrations are required in this version.
+
+⸻
+
+2. User Roles
+	1.	Normal User (Employee)
+	•	Can log in/log out
+	•	Can start/end work and breaks
+	•	Can view their own time records
+	•	Can request or perform edits on their own time records (according to rules below)
+	2.	Admin User (Optional, but recommended)
+	•	Can view time records for all users
+	•	Can edit any user’s time records
+	•	Can manage user accounts (create/disable/reset password)
+
+⸻
+
+3. General Functional Requirements
+
+3.1 Authentication
+	•	FR-1: The system shall allow users to log in with a unique ID (e.g., email, username, or employee code) and password.
+	•	FR-2: The system shall prevent access to timecard functions for unauthenticated users.
+	•	FR-3: The system shall display the logged-in user’s name clearly on the main screen.
+
+3.2 Language Support (English / Japanese)
+	•	FR-4: The system shall support both English and Japanese UI text.
+	•	FR-5: The user shall be able to switch languages via a simple control (e.g., “EN / 日本語” toggle) without logging out.
+	•	FR-6: All visible labels, buttons, table headers, and error messages shall be translated.
+	•	Example labels:
+	•	Start Work: Start Work / 出勤
+	•	End Work: End Work / 退勤
+	•	Start Break: Break / 休憩
+	•	End Break: Resume / 復帰
+	•	Date: Date / 日付
+	•	Work Time: Working Hours / 勤務時間
+
+⸻
+
+4. Timecard Operations
+
+4.1 Basic Actions
+
+For a given workday, the system must support the following actions:
+	•	FR-7: Start Work / 出勤
+	•	When the user presses the Start Work button, the system records the work start time for that day.
+	•	If a start time already exists for that day, the system should show a warning and prevent accidental duplicate entries (unless editing mode is used).
+	•	FR-8: Start Break / 休憩
+	•	When the user presses the Break button, the system records the break start time.
+	•	If the user is already on a break, pressing Break again should be disabled or show an error.
+	•	FR-9: End Break / 復帰
+	•	When the user presses the Resume button, the system records the break end time.
+	•	The system shall calculate break duration from break start and break end.
+	•	FR-10: End Work / 退勤
+	•	When the user presses the End Work button, the system records the work end time.
+	•	The system shall calculate total working hours minus break time.
+
+For simplicity in the first version, you can assume one break period per day. A later version can extend this to multiple breaks.
+
+4.2 State Logic
+	•	FR-11: The buttons available shall depend on the current state:
+	•	Before starting work: Only Start Work is active.
+	•	After starting work, before break: Break and End Work are active.
+	•	During break: Only Resume is active (End Work disabled until break is finished).
+	•	After end work: All action buttons are disabled for that day (unless editing).
+	•	FR-12: The system shall prevent illogical time sequences (e.g., break starting before work start, end work before start work) by validation or by the allowed button states.
+
+4.3 Real-Time Clock
+	•	FR-13: The main screen shall display:
+	•	Current date (YYYY-MM-DD or YYYY年MM月DD日)
+	•	Current time (HH:MM:SS)
+	•	An optional analog-style clock similar to the screenshot.
+
+⸻
+
+5. Screen / UI Requirements
+
+5.1 “Clock In/Out” Screen (Kiosk-style)
+
+This screen is similar to your green screenshot.
+	•	FR-14: The main area shows:
+	•	Large analog/digital clock.
+	•	Current date and time.
+	•	The name of the shop/location (e.g., “Bebe Bar / Be2bar”) if configured.
+	•	FR-15: Below the clock, the system shall display four large, easy-to-tap buttons:
+	•	Start Work / 出勤
+	•	End Work / 退勤
+	•	Break / 休憩
+	•	Resume / 復帰
+	•	FR-16: On the right side, the system shall display a user list (employee list):
+	•	Employee name
+	•	Optional status indicator (e.g., “Working / 出勤中”, “On Break / 休憩中”, “Off Work / 退勤済”).
+	•	When a user in this list is selected (or when the logged-in user is determined), the buttons apply to that user.
+
+For a light version, you can assume each user uses their own login and sees only their own record; the “list” can be optional or admin-only.
+
+5.2 Timecard Table Screen
+
+Similar to your first screenshot, but simplified and bilingual.
+	•	FR-17: The system shall provide a table view of timecards with the following columns (at minimum):
+	•	Date (日付)
+	•	Store/Location (勤務場所名) – optional fixed value if you have one shop
+	•	Work Start (出勤時刻)
+	•	Break Start (休憩開始)
+	•	Break End (休憩終了)
+	•	Work End (退勤時刻)
+	•	Total Working Hours (勤務時間)
+	•	Notes / Memo (メモ) – optional
+	•	FR-18: The user shall be able to view at least one month at a time:
+	•	A selector for month/year (e.g., “2025-11”).
+	•	Navigation buttons for previous/next month.
+	•	FR-19: The table shall show one row per day for the selected month for the logged-in user (or for all users if admin view).
+	•	FR-20: The total working hours per day shall be automatically calculated as:
+\text{Work End} - \text{Work Start} - \text{Break Duration}
+	•	FR-21: At the top of the timecard table, the system shall show summary information for the month (similar to screenshot):
+	•	Total Planned / Actual Hours
+	•	Total Working Days
+	•	(Optional) Counts of late/early/absent if you decide to use them later.
+
+⸻
+
+6. Timecard Editing Requirements
+	•	FR-22: A user shall be able to edit their own timecard entries through the table screen:
+	•	Edit work start time
+	•	Edit break start/end times
+	•	Edit work end time
+	•	Edit notes/memo
+	•	FR-23: Edits can be done by:
+	•	Clicking/tapping the time cell and typing a new time
+or
+	•	Using a small “Edit / 編集” icon per row that opens a modal form.
+	•	FR-24: The system shall validate edited times to avoid invalid sequences (e.g., end time earlier than start time). If invalid, an error message will be shown in the current language.
+	•	FR-25: If admin role exists:
+	•	Admins can edit any user’s timecard.
+	•	Users can only edit their own records.
+	•	FR-26 (optional but recommended): The system shall keep an edit history (who changed what and when) for audit purposes, even if this is a simple log.
+
+⸻
+
+7. Basic Non-Functional Requirements (Light Version)
+
+Even though you asked to focus on functionality, a few minimal non-functional points help clarify “light application”:
+	•	NFR-1: The system should run in a modern web browser (Chrome, Edge, Safari) on desktop or tablet.
+	•	NFR-2: Response to button clicks (Start Work, Break, etc.) should be within 1 second under normal network conditions.
+	•	NFR-3: The UI should be simple, minimal, and optimized for fast input rather than fancy graphics.
+	•	NFR-4: The system should support at least 10–20 users without performance issues (you can adjust this).
+
+⸻
+
+If you’d like, next step I can:
+	•	Convert this into a more formal SRS template (with version, approval, etc.), or
+	•	Help you turn this into user stories (e.g., “As a staff member, I want to…”) for handing to a developer or for sprint planning.

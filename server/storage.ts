@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type TimeEntry, type InsertTimeEntry, type UpdateTimeEntry, users, timeEntries } from "@shared/schema";
+import { type User, type InsertUser, type TimeEntry, type InsertTimeEntry, type UpdateTimeEntry, type Break, type InsertBreak, type UpdateBreak, users, timeEntries, breaks } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc } from "drizzle-orm";
 
@@ -14,6 +14,12 @@ export interface IStorage {
   getTodayEntry(userId: string, date: string): Promise<TimeEntry | undefined>;
   createTimeEntry(entry: InsertTimeEntry): Promise<TimeEntry>;
   updateTimeEntry(entry: UpdateTimeEntry): Promise<TimeEntry>;
+  
+  // Break methods
+  getBreaks(timeEntryId: string): Promise<Break[]>;
+  getActiveBreak(timeEntryId: string): Promise<Break | undefined>;
+  createBreak(breakEntry: InsertBreak): Promise<Break>;
+  updateBreak(breakEntry: UpdateBreak): Promise<Break>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -82,6 +88,39 @@ export class DatabaseStorage implements IStorage {
       .where(eq(timeEntries.id, id))
       .returning();
     return entry;
+  }
+
+  // Break methods
+  async getBreaks(timeEntryId: string): Promise<Break[]> {
+    return await db
+      .select()
+      .from(breaks)
+      .where(eq(breaks.timeEntryId, timeEntryId))
+      .orderBy(desc(breaks.startTime));
+  }
+
+  async getActiveBreak(timeEntryId: string): Promise<Break | undefined> {
+    const allBreaks = await this.getBreaks(timeEntryId);
+    // Find a break that has no endTime (active break)
+    return allBreaks.find(b => b.endTime === null);
+  }
+
+  async createBreak(insertBreak: InsertBreak): Promise<Break> {
+    const [breakEntry] = await db
+      .insert(breaks)
+      .values(insertBreak)
+      .returning();
+    return breakEntry;
+  }
+
+  async updateBreak(updateBreak: UpdateBreak): Promise<Break> {
+    const { id, ...data } = updateBreak;
+    const [breakEntry] = await db
+      .update(breaks)
+      .set(data)
+      .where(eq(breaks.id, id))
+      .returning();
+    return breakEntry;
   }
 }
 

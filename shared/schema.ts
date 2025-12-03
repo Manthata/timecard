@@ -17,9 +17,14 @@ export const timeEntries = pgTable("time_entries", {
   date: text("date").notNull(),
   startTime: timestamp("start_time", { withTimezone: true }),
   endTime: timestamp("end_time", { withTimezone: true }),
-  breakStartTime: timestamp("break_start_time", { withTimezone: true }),
-  breakEndTime: timestamp("break_end_time", { withTimezone: true }),
   notes: text("notes"),
+});
+
+export const breaks = pgTable("breaks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  timeEntryId: varchar("time_entry_id").notNull().references(() => timeEntries.id, { onDelete: "cascade" }),
+  startTime: timestamp("start_time", { withTimezone: true }).notNull(),
+  endTime: timestamp("end_time", { withTimezone: true }),
 });
 
 // Helper to accept Date objects, ISO strings, or null
@@ -43,11 +48,20 @@ export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
 }).extend({
   startTime: dateOrString,
   endTime: dateOrString,
-  breakStartTime: dateOrString,
-  breakEndTime: dateOrString,
 });
 
 export const updateTimeEntrySchema = insertTimeEntrySchema.partial().extend({
+  id: z.string(),
+});
+
+export const insertBreakSchema = createInsertSchema(breaks).omit({
+  id: true,
+}).extend({
+  startTime: dateOrString,
+  endTime: dateOrString,
+});
+
+export const updateBreakSchema = insertBreakSchema.partial().extend({
   id: z.string(),
 });
 
@@ -57,3 +71,6 @@ export type User = typeof users.$inferSelect;
 export type InsertTimeEntry = z.infer<typeof insertTimeEntrySchema>;
 export type TimeEntry = typeof timeEntries.$inferSelect;
 export type UpdateTimeEntry = z.infer<typeof updateTimeEntrySchema>;
+export type InsertBreak = z.infer<typeof insertBreakSchema>;
+export type Break = typeof breaks.$inferSelect;
+export type UpdateBreak = z.infer<typeof updateBreakSchema>;

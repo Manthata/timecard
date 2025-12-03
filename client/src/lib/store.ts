@@ -83,13 +83,24 @@ export const useStore = create<AppState>((set, get) => ({
   getDailyStatus: () => {
     const entry = get().getCurrentEntry();
     if (!entry) return 'off';
-    if (entry.startTime && !entry.endTime) {
-      if (entry.breakStartTime && !entry.breakEndTime) {
+    
+    // If no start time or already ended work, status is off
+    if (!entry.startTime || entry.endTime) return 'off';
+    
+    // Check if currently on break
+    if (entry.breakStartTime) {
+      // On break if: no breakEndTime, OR breakStartTime is more recent than breakEndTime
+      if (!entry.breakEndTime) {
         return 'break';
       }
-      return 'working';
+      const breakStart = new Date(entry.breakStartTime).getTime();
+      const breakEnd = new Date(entry.breakEndTime).getTime();
+      if (breakStart > breakEnd) {
+        return 'break';
+      }
     }
-    return 'off';
+    
+    return 'working';
   },
 
   getCurrentEntry: () => {

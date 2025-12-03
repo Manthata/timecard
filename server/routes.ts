@@ -218,17 +218,22 @@ export async function registerRoutes(
   });
 
   app.post("/api/time-entries", requireAuth, async (req, res) => {
+    console.log("[TIME-ENTRY] POST body:", JSON.stringify(req.body));
     try {
       const user = req.user as any;
       const data = insertTimeEntrySchema.parse({
         ...req.body,
         userId: user.id,
       });
+      console.log("[TIME-ENTRY] Parsed data:", JSON.stringify(data));
       
       const entry = await storage.createTimeEntry(data);
+      console.log("[TIME-ENTRY] Created entry:", entry.id);
       res.json(entry);
-    } catch (error) {
+    } catch (error: any) {
+      console.error("[TIME-ENTRY] Create error:", error?.message || error);
       if (error instanceof z.ZodError) {
+        console.error("[TIME-ENTRY] Validation errors:", JSON.stringify(error.errors));
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to create time entry" });
@@ -236,16 +241,21 @@ export async function registerRoutes(
   });
 
   app.patch("/api/time-entries/:id", requireAuth, async (req, res) => {
+    console.log("[TIME-ENTRY] PATCH id:", req.params.id, "body:", JSON.stringify(req.body));
     try {
       const data = updateTimeEntrySchema.parse({
         ...req.body,
         id: req.params.id,
       });
+      console.log("[TIME-ENTRY] Parsed update data:", JSON.stringify(data));
       
       const entry = await storage.updateTimeEntry(data);
+      console.log("[TIME-ENTRY] Updated entry:", entry.id);
       res.json(entry);
-    } catch (error) {
+    } catch (error: any) {
+      console.error("[TIME-ENTRY] Update error:", error?.message || error);
       if (error instanceof z.ZodError) {
+        console.error("[TIME-ENTRY] Validation errors:", JSON.stringify(error.errors));
         return res.status(400).json({ message: "Validation error", errors: error.errors });
       }
       res.status(500).json({ message: "Failed to update time entry" });

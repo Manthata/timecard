@@ -22,11 +22,16 @@ export const timeEntries = pgTable("time_entries", {
   notes: text("notes"),
 });
 
-// Helper to accept both Date objects and ISO strings
-const dateOrString = z.union([
-  z.date(),
-  z.string().transform((val) => val ? new Date(val) : null),
-]).nullable().optional();
+// Helper to accept Date objects, ISO strings, or null
+const dateOrString = z.preprocess(
+  (val) => {
+    if (val === null || val === undefined || val === '') return null;
+    if (val instanceof Date) return val;
+    if (typeof val === 'string') return new Date(val);
+    return val;
+  },
+  z.date().nullable().optional()
+);
 
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({

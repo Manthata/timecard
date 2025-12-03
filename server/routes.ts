@@ -86,49 +86,96 @@ export async function registerRoutes(
 
   // Auth routes
   app.post("/api/register", async (req, res) => {
+    console.log("[REGISTER] Attempt with body keys:", Object.keys(req.body));
+    
     try {
       const { registrationCode, ...userData } = req.body;
       
       // Validate registration code
+      if (!registrationCode) {
+        console.log("[REGISTER] Missing registration code");
+        return res.status(403).json({ message: "Registration code is required" });
+      }
+      
       if (registrationCode !== REGISTRATION_CODE) {
-        return res.status(403).json({ message: "Invalid registration code" });
+        console.log("[REGISTER] Invalid registration code provided:", registrationCode);
+        return res.status(403).json({ message: "Invalid registration code. Please check and try again." });
+      }
+      
+      console.log("[REGISTER] Registration code valid, checking user data");
+
+      // Validate required fields
+      if (!userData.username || !userData.password || !userData.name) {
+        console.log("[REGISTER] Missing required fields:", { 
+          hasUsername: !!userData.username, 
+          hasPassword: !!userData.password, 
+          hasName: !!userData.name 
+        });
+        return res.status(400).json({ message: "Username, password, and name are required" });
       }
 
       const data = insertUserSchema.parse(userData);
       
+      console.log("[REGISTER] Checking if username exists:", data.username);
       const existing = await storage.getUserByUsername(data.username);
       if (existing) {
-        return res.status(400).json({ message: "Username already exists" });
+        console.log("[REGISTER] Username already exists:", data.username);
+        return res.status(400).json({ message: "This username is already taken. Please choose a different one." });
       }
 
+      console.log("[REGISTER] Creating new user:", data.username);
       const user = await storage.createUser(data);
+      console.log("[REGISTER] User created successfully:", user.id);
+      
       req.login(user, (err) => {
         if (err) {
-          return res.status(500).json({ message: "Login failed after registration" });
+          console.error("[REGISTER] Login after registration failed:", err);
+          return res.status(500).json({ message: "Account created but login failed. Please try logging in." });
         }
+        console.log("[REGISTER] User logged in successfully");
         res.json({ user: { id: user.id, username: user.username, name: user.name, role: user.role } });
       });
-    } catch (error) {
-      console.error("Registration error:", error);
+    } catch (error: any) {
+      console.error("[REGISTER] Error:", error?.message || error);
+      console.error("[REGISTER] Stack:", error?.stack);
+      
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ message: "Validation error", errors: error.errors });
+        const fieldErrors = error.errors.map(e => `${e.path.join('.')}: ${e.message}`).join(', ');
+        return res.status(400).json({ message: `Invalid input: ${fieldErrors}` });
       }
-      res.status(500).json({ message: "Registration failed" });
+      
+      // Check for database errors
+      if (error?.code === '23505') {
+        return res.status(400).json({ message: "This username is already taken." });
+      }
+      
+      res.status(500).json({ message: `Registration failed: ${error?.message || 'Unknown error'}` });
     }
   });
 
   app.post("/api/login", (req, res, next) => {
+    console.log("[LOGIN] Attempt for username:", req.body?.username);
+    
+    if (!req.body?.username || !req.body?.password) {
+      console.log("[LOGIN] Missing credentials");
+      return res.status(400).json({ message: "Username and password are required" });
+    }
+    
     passport.authenticate("local", (err: any, user: any, info: any) => {
       if (err) {
-        return res.status(500).json({ message: "Authentication error" });
+        console.error("[LOGIN] Authentication error:", err?.message || err);
+        return res.status(500).json({ message: `Authentication error: ${err?.message || 'Database connection issue'}` });
       }
       if (!user) {
-        return res.status(401).json({ message: info?.message || "Invalid credentials" });
+        console.log("[LOGIN] Invalid credentials for:", req.body?.username);
+        return res.status(401).json({ message: "Invalid username or password" });
       }
       req.login(user, (loginErr) => {
         if (loginErr) {
-          return res.status(500).json({ message: "Login failed" });
+          console.error("[LOGIN] Session creation failed:", loginErr);
+          return res.status(500).json({ message: "Login failed: Could not create session" });
         }
+        console.log("[LOGIN] Success for user:", user.id);
         res.json({ user: { id: user.id, username: user.username, name: user.name, role: user.role } });
       });
     })(req, res, next);

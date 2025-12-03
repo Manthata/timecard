@@ -15,8 +15,8 @@ export function ActionPanel() {
 
   const status = getDailyStatus();
 
-  // State: Not working - show only Start Work button
-  if (status === 'off') {
+  // State: Not working or work completed - show Start Work button
+  if (status === 'off' || status === 'done') {
     return (
       <div className="flex justify-center w-full max-w-2xl mx-auto p-4">
         <Button

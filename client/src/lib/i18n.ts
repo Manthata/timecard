@@ -18,6 +18,8 @@ export const translations: Translations = {
   'status.working': { en: 'Working', ja: '勤務中' },
   'status.break': { en: 'On Break', ja: '休憩中' },
   'status.off': { en: 'Off Duty', ja: '退勤済' },
+  'status.completed': { en: 'Work Completed', ja: 'お疲れ様でした' },
+  'status.completedMessage': { en: 'You have completed your work for today.', ja: '本日の勤務は終了しました。' },
   'action.startWork': { en: 'Start Work', ja: '出勤' },
   'action.endWork': { en: 'End Work', ja: '退勤' },
   'action.startBreak': { en: 'Break', ja: '休憩' },

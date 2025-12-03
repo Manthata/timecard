@@ -23,7 +23,7 @@ interface AppState {
   
   // Helpers
   getCurrentEntry: () => TimeEntry | undefined;
-  getDailyStatus: () => 'working' | 'break' | 'off';
+  getDailyStatus: () => 'working' | 'break' | 'off' | 'done';
 }
 
 export const useStore = create<AppState>((set, get) => ({
@@ -84,8 +84,11 @@ export const useStore = create<AppState>((set, get) => ({
     const entry = get().getCurrentEntry();
     if (!entry) return 'off';
     
-    // If no start time or already ended work, status is off
-    if (!entry.startTime || entry.endTime) return 'off';
+    // If no start time, status is off
+    if (!entry.startTime) return 'off';
+    
+    // If work has ended, status is done (completed for the day)
+    if (entry.endTime) return 'done';
     
     // Check if currently on break
     if (entry.breakStartTime) {
@@ -115,6 +118,20 @@ export const useStore = create<AppState>((set, get) => ({
       const now = new Date().toISOString();
       
       const existing = get().getCurrentEntry();
+      
+      // If there's an existing entry with endTime, clear it to restart work
+      if (existing && existing.endTime) {
+        const updated = await api.updateTimeEntry(existing.id, {
+          endTime: null,
+        });
+        const entries = get().entries.map(e => 
+          e.id === updated.id ? updated : e
+        );
+        set({ entries });
+        return;
+      }
+      
+      // If there's already an active entry (no endTime), don't create new one
       if (existing) return;
 
       const entry = await api.createTimeEntry({

@@ -22,6 +22,12 @@ export const timeEntries = pgTable("time_entries", {
   notes: text("notes"),
 });
 
+// Helper to accept both Date objects and ISO strings
+const dateOrString = z.union([
+  z.date(),
+  z.string().transform((val) => val ? new Date(val) : null),
+]).nullable().optional();
+
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -29,6 +35,11 @@ export const insertUserSchema = createInsertSchema(users).omit({
 
 export const insertTimeEntrySchema = createInsertSchema(timeEntries).omit({
   id: true,
+}).extend({
+  startTime: dateOrString,
+  endTime: dateOrString,
+  breakStartTime: dateOrString,
+  breakEndTime: dateOrString,
 });
 
 export const updateTimeEntrySchema = insertTimeEntrySchema.partial().extend({

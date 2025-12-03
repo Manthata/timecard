@@ -10,11 +10,14 @@ import { useStore, TimeEntry } from "@/lib/store";
 import { useLanguage } from "@/lib/i18n";
 import { parseISO, format } from "date-fns";
 
+import { Textarea } from "@/components/ui/textarea";
+
 const formSchema = z.object({
   startTime: z.string().optional(),
   endTime: z.string().optional(),
   breakStartTime: z.string().optional(),
   breakEndTime: z.string().optional(),
+  notes: z.string().optional(),
 });
 
 interface EditEntryDialogProps {
@@ -25,16 +28,7 @@ interface EditEntryDialogProps {
 
 export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogProps) {
   const { t } = useLanguage();
-  const { entries } = useStore(); // We need a way to update entries. I need to add an update action to the store.
-  
-  // Since I didn't add an update action to the store yet, I'll add it locally here by modifying the state directly 
-  // (not ideal, but I should update the store first). 
-  // Actually, let's update the store file first in the next step? 
-  // No, I can just use setState on the store if I export a setter, but the store is a hook.
-  // I should probably update the store definition. 
-  
-  // Let's assume I will update the store definition to include `updateEntry`.
-  // For now, I'll write the component assuming `updateEntry` exists in the store.
+  const { entries } = useStore();
   const updateEntry = useStore((state: any) => state.updateEntry); 
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -44,6 +38,7 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
       endTime: "",
       breakStartTime: "",
       breakEndTime: "",
+      notes: "",
     },
   });
 
@@ -55,6 +50,7 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
         endTime: formatForInput(entry.endTime),
         breakStartTime: formatForInput(entry.breakStartTime),
         breakEndTime: formatForInput(entry.breakEndTime),
+        notes: entry.notes || "",
       });
     }
   }, [entry, form]);
@@ -82,6 +78,7 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
       endTime: updateTime(entry.endTime, values.endTime),
       breakStartTime: updateTime(entry.breakStartTime, values.breakStartTime),
       breakEndTime: updateTime(entry.breakEndTime, values.breakEndTime),
+      notes: values.notes,
     };
 
     updateEntry(updatedEntry);
@@ -150,6 +147,25 @@ export function EditEntryDialog({ entry, open, onOpenChange }: EditEntryDialogPr
                 )}
               />
             </div>
+            
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('table.notes')}</FormLabel>
+                  <FormControl>
+                    <Textarea 
+                      placeholder="Add notes here..." 
+                      className="resize-none" 
+                      {...field} 
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
             <DialogFooter>
               <Button type="submit">Save changes</Button>
             </DialogFooter>

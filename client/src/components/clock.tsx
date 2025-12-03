@@ -27,19 +27,23 @@ export function Clock() {
       
       {/* Analog Clock Representation (CSS only for simplicity) */}
       <div className="relative w-32 h-32 rounded-full border-4 border-border mt-8 hidden sm:block shadow-inner bg-background">
+        {/* Hour Hand */}
         <div 
-          className="absolute top-1/2 left-1/2 w-1 h-12 bg-foreground origin-bottom rounded-full -translate-x-1/2 -translate-y-full"
-          style={{ transform: `translateX(-50%) translateY(-100%) rotate(${time.getHours() * 30 + time.getMinutes() / 2}deg)` }}
+          className="absolute left-1/2 bottom-1/2 w-1.5 h-10 bg-foreground origin-bottom rounded-full -translate-x-1/2"
+          style={{ transform: `translateX(-50%) rotate(${time.getHours() * 30 + time.getMinutes() / 2}deg)` }}
         />
+        {/* Minute Hand */}
         <div 
-          className="absolute top-1/2 left-1/2 w-1 h-16 bg-muted-foreground origin-bottom rounded-full -translate-x-1/2 -translate-y-full"
-          style={{ transform: `translateX(-50%) translateY(-100%) rotate(${time.getMinutes() * 6}deg)` }}
+          className="absolute left-1/2 bottom-1/2 w-1 h-14 bg-muted-foreground origin-bottom rounded-full -translate-x-1/2"
+          style={{ transform: `translateX(-50%) rotate(${time.getMinutes() * 6}deg)` }}
         />
+        {/* Second Hand */}
          <div 
-          className="absolute top-1/2 left-1/2 w-0.5 h-16 bg-primary origin-bottom rounded-full -translate-x-1/2 -translate-y-full"
-          style={{ transform: `translateX(-50%) translateY(-100%) rotate(${time.getSeconds() * 6}deg)` }}
+          className="absolute left-1/2 bottom-1/2 w-0.5 h-14 bg-primary origin-bottom rounded-full -translate-x-1/2"
+          style={{ transform: `translateX(-50%) rotate(${time.getSeconds() * 6}deg)` }}
         />
-        <div className="absolute top-1/2 left-1/2 w-3 h-3 bg-primary rounded-full -translate-x-1/2 -translate-y-1/2" />
+        {/* Center Dot */}
+        <div className="absolute top-1/2 left-1/2 w-3 h-3 bg-primary rounded-full -translate-x-1/2 -translate-y-1/2 ring-2 ring-background" />
       </div>
     </div>
   );

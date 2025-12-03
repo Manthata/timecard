@@ -8,11 +8,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { Edit2 } from "lucide-react";
+import { Edit2, MessageSquare } from "lucide-react";
 import { useLanguage } from "@/lib/i18n";
 import { useStore, TimeEntry } from "@/lib/store";
 import { format, differenceInMinutes, parseISO } from "date-fns";
 import { EditEntryDialog } from "./edit-entry-dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 export function TimeTable() {
   const { t, language } = useLanguage();
@@ -60,7 +66,7 @@ export function TimeTable() {
               <TableHead className="hidden sm:table-cell">{t('table.breakEnd')}</TableHead>
               <TableHead>{t('table.end')}</TableHead>
               <TableHead className="text-right">{t('table.total')}</TableHead>
-              <TableHead className="w-[50px]"></TableHead>
+              <TableHead className="w-[100px] text-right">{t('table.notes')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -79,15 +85,29 @@ export function TimeTable() {
                   <TableCell className="font-mono hidden sm:table-cell">{formatTime(entry.breakEndTime)}</TableCell>
                   <TableCell className="font-mono">{formatTime(entry.endTime)}</TableCell>
                   <TableCell className="font-mono text-right font-bold">{calculateTotal(entry)}</TableCell>
-                  <TableCell>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={() => setEditingEntry(entry)}
-                    >
-                      <Edit2 className="h-4 w-4" />
-                    </Button>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {entry.notes && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <MessageSquare className="h-4 w-4 text-muted-foreground" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p className="max-w-xs text-wrap">{entry.notes}</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        className="opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => setEditingEntry(entry)}
+                      >
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))
